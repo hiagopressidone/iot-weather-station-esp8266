@@ -1,0 +1,475 @@
+[
+    {
+        "id": "7e03c1dec4b47793",
+        "type": "tab",
+        "label": "Flow 3",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "mqtt_in_weather",
+        "type": "mqtt in",
+        "z": "7e03c1dec4b47793",
+        "name": "Weather MQTT",
+        "topic": "weather/station",
+        "qos": "0",
+        "datatype": "auto",
+        "broker": "broker-config",
+        "nl": false,
+        "rap": false,
+        "inputs": 0,
+        "x": 140,
+        "y": 260,
+        "wires": [
+            [
+                "logic_processing",
+                "logic_status_engine"
+            ]
+        ]
+    },
+    {
+        "id": "logic_processing",
+        "type": "function",
+        "z": "7e03c1dec4b47793",
+        "name": "Split JSON Data",
+        "func": "return [\n    { payload: msg.payload.temperature },\n    { payload: msg.payload.humidity },\n    { payload: msg.payload.pressure }\n];",
+        "outputs": 3,
+        "timeout": "",
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 260,
+        "wires": [
+            [
+                "ui_gauge_temp",
+                "ui_chart_temp"
+            ],
+            [
+                "ui_gauge_hum",
+                "ui_chart_hum"
+            ],
+            [
+                "ui_gauge_pres",
+                "ui_chart_pres"
+            ]
+        ]
+    },
+    {
+        "id": "ui_gauge_temp",
+        "type": "ui_gauge",
+        "z": "7e03c1dec4b47793",
+        "name": "Temperature Gauge",
+        "group": "ui_group_main",
+        "order": 1,
+        "width": "7",
+        "height": "7",
+        "gtype": "gage",
+        "title": "Temperature",
+        "label": "°C",
+        "format": "{{value}}",
+        "min": "19",
+        "max": "22",
+        "colors": [
+            "#34d399",
+            "#fbbf24",
+            "#ef4444"
+        ],
+        "seg1": "20",
+        "seg2": "21",
+        "diff": true,
+        "className": "",
+        "x": 690,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "ui_gauge_hum",
+        "type": "ui_gauge",
+        "z": "7e03c1dec4b47793",
+        "name": "Humidity Gauge",
+        "group": "ui_group_main",
+        "order": 2,
+        "width": "7",
+        "height": "7",
+        "gtype": "gage",
+        "title": "Humidity",
+        "label": "%",
+        "format": "{{value}}",
+        "min": "50",
+        "max": "60",
+        "colors": [
+            "#60a5fa",
+            "#3b82f6",
+            "#1d4ed8"
+        ],
+        "seg1": "53",
+        "seg2": "56",
+        "diff": true,
+        "className": "",
+        "x": 690,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "ui_gauge_pres",
+        "type": "ui_gauge",
+        "z": "7e03c1dec4b47793",
+        "name": "Pressure Gauge",
+        "group": "ui_group_main",
+        "order": 3,
+        "width": "7",
+        "height": "7",
+        "gtype": "gage",
+        "title": "Pressure",
+        "label": "hPa",
+        "format": "{{value}}",
+        "min": "1000",
+        "max": "1020",
+        "colors": [
+            "#a855f7",
+            "#8b5cf6",
+            "#6d28d9"
+        ],
+        "seg1": "1010",
+        "seg2": "1015",
+        "diff": true,
+        "className": "",
+        "x": 690,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "logic_status_engine",
+        "type": "function",
+        "z": "7e03c1dec4b47793",
+        "name": "Status Engine",
+        "func": "let temp = msg.payload.temperature;\nlet status = \"NORMAL\";\nlet color = \"#10b981\"; // Emerald\n\nif (temp > 35) {\n    status = \"EXTREME\";\n    color = \"#ef4444\"; // Red\n} else if (temp > 28) {\n    status = \"MODERATE\";\n    color = \"#f59e0b\"; // Amber\n}\n\nmsg.payload = `<div style=\"background:${color}; color:white; padding:15px; border-radius:8px; text-align:center; font-weight:bold; font-size:1.2em; border: 1px solid rgba(255,255,255,0.1);\">\n    SYSTEM STATUS: ${status}\n</div>`;\nreturn msg;",
+        "outputs": 1,
+        "x": 410,
+        "y": 140,
+        "wires": [
+            [
+                "ui_status_banner"
+            ]
+        ]
+    },
+    {
+        "id": "ui_status_banner",
+        "type": "ui_template",
+        "z": "7e03c1dec4b47793",
+        "group": "ui_group_main",
+        "name": "Status Banner",
+        "order": 0,
+        "width": 12,
+        "height": 2,
+        "format": "<div ng-bind-html=\"msg.payload\"></div>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": false,
+        "templateScope": "local",
+        "className": "",
+        "x": 670,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_css_custom",
+        "type": "ui_template",
+        "z": "7e03c1dec4b47793",
+        "group": "ui_group_main",
+        "name": "Global CSS Styles",
+        "order": 0,
+        "width": 0,
+        "height": 0,
+        "format": "<style>\n    /* Professional UI Adjustments */\n    .nr-dashboard-template { padding: 0 !important; }\n    md-card { \n        border-radius: 12px !important; \n        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06) !important;\n        background: rgba(15, 23, 42, 0.8) !important;\n        backdrop-filter: blur(10px);\n        border: 1px solid rgba(255,255,255,0.05) !important;\n    }\n    .nr-dashboard-gauge-title { font-size: 1.1em !important; font-weight: 600 !important; color: #94a3b8 !important; }\n    .nr-dashboard-gauge-value { font-weight: 700 !important; }\n    md-toolbar { background: #0f172a !important; }\n    body { background: #020617 !important; font-family: 'Inter', sans-serif !important; }\n</style>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "templateScope": "global",
+        "x": 170,
+        "y": 60,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_chart_temp",
+        "type": "ui_chart",
+        "z": "7e03c1dec4b47793",
+        "name": "Temp Trend",
+        "group": "group-chart",
+        "order": 1,
+        "width": 12,
+        "height": 4,
+        "label": "Temperature History (°C)",
+        "chartType": "line",
+        "legend": "false",
+        "xformat": "auto",
+        "interpolate": "linear",
+        "nodata": "Gathering data...",
+        "dot": true,
+        "ymin": "19",
+        "ymax": "22",
+        "removeOlder": "1",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "1",
+        "cutout": "",
+        "useOneColor": false,
+        "useUTC": true,
+        "colors": [
+            "#fbbf24",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 890,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_chart_hum",
+        "type": "ui_chart",
+        "z": "7e03c1dec4b47793",
+        "name": "Hum Trend",
+        "group": "891570726769dac7",
+        "order": 2,
+        "width": 6,
+        "height": 4,
+        "label": "Humidity (%)",
+        "chartType": "bar",
+        "legend": "false",
+        "xformat": "HH:mm:ss",
+        "interpolate": "step",
+        "nodata": "",
+        "dot": true,
+        "ymin": "50",
+        "ymax": "60",
+        "removeOlder": "1",
+        "removeOlderPoints": "100",
+        "removeOlderUnit": "1",
+        "cutout": "",
+        "useOneColor": true,
+        "useUTC": true,
+        "colors": [
+            "#3b82f6",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 890,
+        "y": 260,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "ui_chart_pres",
+        "type": "ui_chart",
+        "z": "7e03c1dec4b47793",
+        "name": "Pres Trend",
+        "group": "3030feef79b3e9f9",
+        "order": 3,
+        "width": 6,
+        "height": 4,
+        "label": "Pressure (hPa)",
+        "chartType": "line",
+        "legend": "false",
+        "xformat": "auto",
+        "interpolate": "linear",
+        "nodata": "",
+        "dot": true,
+        "ymin": "950",
+        "ymax": "1050",
+        "removeOlder": "1",
+        "removeOlderPoints": "100",
+        "removeOlderUnit": "1",
+        "cutout": "",
+        "useOneColor": false,
+        "useUTC": true,
+        "colors": [
+            "#a855f7",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 890,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "bb434136608cf8fd",
+        "type": "ui_spacer",
+        "z": "7e03c1dec4b47793",
+        "name": "spacer",
+        "group": "ui_group_charts",
+        "order": 1,
+        "width": 1,
+        "height": 1
+    },
+    {
+        "id": "ea7771927857debb",
+        "type": "ui_spacer",
+        "z": "7e03c1dec4b47793",
+        "name": "spacer",
+        "group": "ui_group_charts",
+        "order": 1,
+        "width": 1,
+        "height": 1
+    },
+    {
+        "id": "broker-config",
+        "type": "mqtt-broker",
+        "name": "HiveMQ Cloud",
+        "broker": "YOUR_CLUSTER.s1.eu.hivemq.cloud",
+        "port": "8883",
+        "tls": "",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "15",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "ui_group_main",
+        "type": "ui_group",
+        "name": "Real-Time Environment Metrics",
+        "tab": "ui_tab_overview",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "group-chart",
+        "type": "ui_group",
+        "name": "Historical Data",
+        "tab": "ui-tab",
+        "order": 2,
+        "disp": true,
+        "width": "18"
+    },
+    {
+        "id": "891570726769dac7",
+        "type": "ui_group",
+        "name": "Live Environmental Telemetry",
+        "tab": "7ff085d26dd3d5f0",
+        "order": 2,
+        "disp": true,
+        "width": "8"
+    },
+    {
+        "id": "3030feef79b3e9f9",
+        "type": "ui_group",
+        "name": "Live Environmental Telemetry",
+        "tab": "addcc586df61b896",
+        "order": 2,
+        "disp": true,
+        "width": "8"
+    },
+    {
+        "id": "ui_group_charts",
+        "type": "ui_group",
+        "name": "Historical Trends (Last 60 Minutes)",
+        "tab": "overview_tab",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": true,
+        "className": ""
+    },
+    {
+        "id": "ui_tab_overview",
+        "type": "ui_tab",
+        "name": "Station Overview",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "ui-tab",
+        "type": "ui_tab",
+        "name": "Weather Station",
+        "icon": "dashboard",
+        "order": 1,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "7ff085d26dd3d5f0",
+        "type": "ui_tab",
+        "name": "Command Center v4.0",
+        "icon": "fa-shield",
+        "order": 1
+    },
+    {
+        "id": "addcc586df61b896",
+        "type": "ui_tab",
+        "name": "Command Center v4.0",
+        "icon": "fa-shield",
+        "order": 1
+    },
+    {
+        "id": "overview_tab",
+        "type": "ui_tab",
+        "name": "Overview",
+        "icon": "dashboard",
+        "order": 1,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "3c1029e9f86ca5a7",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]
