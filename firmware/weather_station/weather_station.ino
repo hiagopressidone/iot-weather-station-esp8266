@@ -1,3 +1,13 @@
+/*
+ * IoT Weather Station - ESP8266 NodeMCU
+ * Sensors : DHT22 (temperature, humidity), BMP180 (pressure)
+ * Outputs : 3 status LEDs, 1602A LCD (I2C)
+ * Cloud   : MQTT over TLS to HiveMQ Cloud
+ *
+ * NOTE: publishSensorData() was added after the hardware tests.
+ * It compiles but has NOT yet been tested on hardware.
+ */
+
 #include <ESP8266WiFi.h>
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
@@ -6,51 +16,53 @@
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 
-// ── Wi-Fi and MQTT Configuration ─────────────────────────────
-const char* WIFI_SSID     = "YOUR_WIFI_NAME";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* MQTT_BROKER   = "YOUR_CLUSTER.s1.eu.hivemq.cloud";
-const int   MQTT_PORT     = 8883;
-const char* MQTT_USER     = "YOUR_MQTT_USERNAME";
-const char* MQTT_PASS     = "YOUR_MQTT_PASSWORD";
+// -- Wi-Fi and MQTT configuration (replace with your own values) --
+const char* WIFI_SSID      = "YOUR_WIFI_NAME";
+const char* WIFI_PASSWORD  = "YOUR_WIFI_PASSWORD";
+const char* MQTT_BROKER    = "YOUR_CLUSTER.s1.eu.hivemq.cloud";
+const int   MQTT_PORT      = 8883;
+const char* MQTT_USER      = "YOUR_MQTT_USERNAME";
+const char* MQTT_PASS      = "YOUR_MQTT_PASSWORD";
 const char* MQTT_CLIENT_ID = "ESP8266_WeatherStation_001";
-const char* MQTT_TOPIC    = "weather/station";
+const char* MQTT_TOPIC     = "weather/station";
 
-// ── Pin Definitions ──────────────────────────────────────────
+// -- Pin definitions --
 #define DHT_PIN    D5
 #define DHT_TYPE   DHT22
 #define LED_GREEN  D6
 #define LED_YELLOW D7
 #define LED_RED    D8
 
-// ── Weather Thresholds ───────────────────────────────────────
+// -- Weather thresholds --
 const float TEMP_YELLOW_MIN   = 30.0f;
-const float TEMP_RED_MIN       = 35.0f;
+const float TEMP_RED_MIN      = 35.0f;
 const float PRESSURE_LOW_MIN  = 980.0f;
 const float PRESSURE_HIGH_MAX = 1040.0f;
 
-const unsigned long SENSOR_INTERVAL_MS = 2500;
-const unsigned long MQTT_RETRY_MS      = 5000;
+// -- Timing --
+const unsigned long SENSOR_INTERVAL_MS  = 2500;
+const unsigned long MQTT_RETRY_MS       = 5000;
+const unsigned long PUBLISH_INTERVAL_MS = 5000;
 
-// ── Objects ──────────────────────────────────────────────────
+// -- Objects --
 BearSSL::WiFiClientSecure wifiClient;
 PubSubClient mqttClient(wifiClient);
 DHT dht(DHT_PIN, DHT_TYPE);
 Adafruit_BMP085 bmp;
 LiquidCrystal_I2C lcd(0x27, 16, 2);
 
-// ── Global State Variables ───────────────────────────────────
+// -- Global state --
 bool bmpAvailable    = false;
 bool testMessageSent = false;
 unsigned long lastSensorRead = 0;
 unsigned long lastMQTTRetry  = 0;
+unsigned long lastPublish    = 0;
 
-// Global variables to store sensor data for the LCD
 float g_temperature = 0.0f;
 float g_humidity    = 0.0f;
 float g_pressure    = 0.0f;
 
-// ── Function Prototypes ──────────────────────────────────────
+// -- Function prototypes --
 void connectWiFi();
 void connectMQTT();
 void readSensorsAndUpdateLEDs();
@@ -58,7 +70,7 @@ void updateLEDs(float temperature, float pressure);
 void updateLCD();
 void allLEDsOff();
 void startupLEDTest();
-void printMQTTStateExplanation(int state);
+void publishSensorData();
 
 void setup() {
     Serial.begin(115200);
@@ -71,13 +83,10 @@ void setup() {
     startupLEDTest();
 
     dht.begin();
-    
+
     if (bmp.begin()) {
         bmpAvailable = true;
         lcd.init();
-        lcd.backlight();
-lcd.setCursor(0,0);
-lcd.print("Test LCD OK");
         lcd.backlight();
         lcd.setCursor(0, 0);
         lcd.print("Weather Station");
@@ -86,14 +95,15 @@ lcd.print("Test LCD OK");
         delay(1500);
         lcd.clear();
     } else {
+        // BMP180 not found: blink the red LED forever
         while (true) {
             digitalWrite(LED_RED, HIGH); delay(250);
             digitalWrite(LED_RED, LOW);  delay(250);
         }
     }
 
-    wifiClient.setInsecure();
-    wifiClient.setBufferSizes(512, 512);
+    wifiClient.setInsecure();               // encrypted, certificate not verified
+    wifiClient.setBufferSizes(512, 512);    // small TLS buffers for ESP8266 RAM
     mqttClient.setServer(MQTT_BROKER, MQTT_PORT);
     mqttClient.setKeepAlive(60);
     mqttClient.setBufferSize(512);
@@ -118,9 +128,10 @@ void loop() {
 
     mqttClient.loop();
 
+    // One-time "online" message after the first successful connection
     if (mqttClient.connected() && !testMessageSent) {
-        String testPayload = "{\"status\":\"online\",\"device\":\"ESP8266\"}";
-        if (mqttClient.publish(MQTT_TOPIC, testPayload.c_str())) {
+        const char* testPayload = R"({"status":"online","device":"ESP8266"})";
+        if (mqttClient.publish(MQTT_TOPIC, testPayload)) {
             testMessageSent = true;
         }
     }
@@ -128,6 +139,12 @@ void loop() {
     if (now - lastSensorRead >= SENSOR_INTERVAL_MS) {
         lastSensorRead = now;
         readSensorsAndUpdateLEDs();
+    }
+
+    // Publish sensor data every 5 seconds (NOT yet tested on hardware)
+    if (now - lastPublish >= PUBLISH_INTERVAL_MS) {
+        lastPublish = now;
+        publishSensorData();
     }
 }
 
@@ -147,7 +164,7 @@ void readSensorsAndUpdateLEDs() {
     Serial.print("% | Pres: "); Serial.println(g_pressure);
 
     updateLEDs(g_temperature, g_pressure);
-    updateLCD(); 
+    updateLCD();
 }
 
 void updateLEDs(float temperature, float pressure) {
@@ -171,7 +188,7 @@ void updateLCD() {
     lcd.print("T:");
     lcd.print(tempStr);
     lcd.print("C");
-    
+
     lcd.setCursor(9, 0);
     lcd.print("H:");
     if ((int)g_humidity < 100) lcd.print(" ");
@@ -232,4 +249,19 @@ void startupLEDTest() {
     digitalWrite(LED_YELLOW, LOW);
     digitalWrite(LED_RED,    HIGH); delay(200);
     digitalWrite(LED_RED,    LOW);
+}
+
+void publishSensorData() {
+    // Skip if not connected, or if no valid reading exists yet
+    if (!mqttClient.connected() || isnan(g_temperature) || isnan(g_humidity) || g_pressure <= 0) return;
+
+    char payload[96];
+    snprintf(payload, sizeof(payload),
+             R"({"temperature":%.1f,"humidity":%d,"pressure":%.1f})",
+             g_temperature, (int)g_humidity, g_pressure);
+
+    if (mqttClient.publish(MQTT_TOPIC, payload)) {
+        Serial.print("[MQTT] Published: ");
+        Serial.println(payload);
+    }
 }
