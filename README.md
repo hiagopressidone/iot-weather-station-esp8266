@@ -3,7 +3,7 @@
 A weather station built around an ESP8266 NodeMCU. It reads temperature, humidity and pressure, shows them on an LCD and three status LEDs, and connects to a HiveMQ Cloud MQTT broker. A Node-RED dashboard is included for monitoring.
 
 ![Circuit photo](images/circuit_photo.jpg)
-
+*Prototype on a breadboard: the LCD shows live readings and the green LED indicates normal conditions.*
 ## Project status
 
 | Part | Status |
